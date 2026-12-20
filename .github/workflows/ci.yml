@@ -1,0 +1,33 @@
+name: Validate documentation nexus
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 8 * * 1'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate structure and local assets
+        run: python3 tests/check_site.py
+      - name: Check public documentation and source links
+        run: python3 tests/check_site.py --live
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned browser test dependency
+        run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+      - name: Render and test keyboard navigation
+        run: python3 tests/check_render.py
+      - name: Save rendered review images
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-portal
+          path: rendered/

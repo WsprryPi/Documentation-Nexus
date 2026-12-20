@@ -47,7 +47,12 @@ class Links(HTMLParser):
         super().__init__()
         self.hrefs = []
         self.assets = []
+        self.text = []
         self.feed(html.decode("utf-8", errors="replace"))
+
+    def handle_data(self, data):
+        if data.strip():
+            self.text.append(data.strip())
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -68,8 +73,9 @@ def manual(host, path):
         urljoin(url, href).split("#")[0] for href in links.hrefs
         if urlsplit(urljoin(url, href)).netloc == urlsplit(host).netloc
         and urlsplit(urljoin(url, href)).path.startswith(path)
-        and urlsplit(urljoin(url, href)).path.endswith(".html")
-        and not urlsplit(urljoin(url, href)).path.endswith(("index.html", "search.html", "genindex.html"))
+        and urlsplit(urljoin(url, href)).path not in (path, path + "index.html")
+        and urlsplit(urljoin(url, href)).path.endswith((".html", "/"))
+        and not urlsplit(urljoin(url, href)).path.endswith(("search.html", "genindex.html"))
     )
     assert get(target, host)[1], target
 
@@ -87,8 +93,14 @@ def main():
             sleep(10)
 
     _, home = get(PORTAL + "/", PORTAL, "/")
-    assert home == (SITE / "index.html").read_bytes(), "Deployed index differs from source"
-    for asset in Links(home).assets:
+    # Cloudflare may inject its own service markup into HTML. Check the actual
+    # authored links and copy rather than raw byte equality for the HTML document.
+    actual = Links(home)
+    expected = Links((SITE / "index.html").read_bytes())
+    assert set(expected.hrefs) <= set(actual.hrefs), "Deployed project links differ from source"
+    assert set(expected.text) <= set(actual.text), "Deployed page copy differs from source"
+    assert set(expected.assets) <= set(actual.assets), "Deployed styles differ from source"
+    for asset in expected.assets:
         _, body = get(urljoin(PORTAL, asset), PORTAL)
         assert body == (SITE / asset.lstrip("/")).read_bytes(), asset
 

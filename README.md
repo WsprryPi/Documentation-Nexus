@@ -1,6 +1,6 @@
 # WsprryPi Documentation Nexus
 
-A static directory for the WsprryPi ecosystem. Operator handbooks stay in their owning repositories and on Read the Docs; this portal only links to them.
+[Live documentation nexus](https://docs.wsprrypi.net/). A static directory for the WsprryPi ecosystem. Operator handbooks stay in their owning repositories and on Read the Docs; this portal only links to them.
 
 | Project | Documentation |
 | --- | --- |
@@ -23,7 +23,9 @@ Open http://localhost:8000/ for desktop and mobile review. The last command chec
 
 ## Deploy
 
-Connect this repository to Cloudflare Pages using the `main` production branch, framework **None**, blank build command, output directory `site`. Attach `docs.wsprrypi.net` using the Pages custom domains interface after the first successful deployment. Keep dependencies local; the portal requires no secrets or database.
+The production deployment is the `documentation-nexus` Cloudflare Worker, connected to this repository on `main` via Workers Builds. It serves the static assets from `site/` directly; no application runtime or frontend build is required. Configure the Worker deployment in **Workers & Pages**, and attach `docs.wsprrypi.net` as a Worker Custom Domain (not a Route and not a new DNS zone). Cloudflare manages the DNS record and TLS certificate. The initial deployment reported `https://documentation-nexus.wsprrypi.workers.dev/`; the public canonical address is `https://docs.wsprrypi.net/`. Preserve the dashboard's working deployment configuration; no Pages project or independent DNS record is needed. Keep dependencies local; the portal requires no secrets or database.
+
+The production smoke check (`python3 tests/check_public.py`) uses normal DNS and certificate verification to check the deployed portal, local assets, documentation roots and representative versioned paths. It waits briefly for the deployment's robots file to match the checked-out source. CI runs this check on main pushes and scheduled/manual executions. Do not treat a blocked local network as a production failure.
 
 ## Maintenance
 

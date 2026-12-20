@@ -1,0 +1,116 @@
+"""Public smoke checks using normal DNS and the default trusted TLS context."""
+from html.parser import HTMLParser
+from pathlib import Path
+from time import sleep
+from urllib.error import URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import Request, HTTPRedirectHandler, build_opener
+
+SITE = Path(__file__).resolve().parents[1] / "site"
+PORTAL = "https://docs.wsprrypi.net"
+PI = "https://pidocs.wsprrypi.net"
+LEGACY_PI = "https://wsprry-pi.readthedocs.io"
+PICO = "https://picodocs.wsprrypi.net"
+OTHER = {
+    PICO: "/en/devel/",
+    "https://rp1docs.wsprrypi.net": "/en/main/",
+    "https://insightsdocs.wsprrypi.net": "/en/latest/",
+}
+
+
+class Redirects(HTTPRedirectHandler):
+    def __init__(self):
+        self.history = []
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        self.history.append((code, newurl))
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def get(url, host, path=None):
+    redirects = Redirects()
+    opener = build_opener(redirects)
+    req = Request(url, headers={"User-Agent": "Documentation-Nexus-LinkCheck/1.0"})
+    with opener.open(req, timeout=20) as response:
+        final = urlsplit(response.url)
+        assert response.status == 200, url
+        assert final.scheme == "https" and final.netloc == urlsplit(host).netloc, response.url
+        if path is not None:
+            assert final.path == path, f"{url} -> {final.path}, expected {path}"
+        body = response.read()
+    print(f"200 {url} -> {response.url} ({len(redirects.history)} redirects; TLS verified)", flush=True)
+    return response.url, body
+
+
+class Links(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.hrefs = []
+        self.assets = []
+        self.feed(html.decode("utf-8", errors="replace"))
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a" and attrs.get("href"):
+            self.hrefs.append(attrs["href"])
+        if tag == "link" and attrs.get("rel") == "stylesheet" and attrs.get("href"):
+            self.assets.append(attrs["href"])
+
+
+def manual(host, path):
+    url, body = get(host + path, host, path)
+    links = Links(body)
+    css = [urljoin(url, href) for href in links.assets]
+    local_css = next(h for h in css if urlsplit(h).netloc == urlsplit(host).netloc)
+    assert get(local_css, host)[1], local_css
+    # A real linked page from the same version, not merely a fragment or search page.
+    target = next(
+        urljoin(url, href).split("#")[0] for href in links.hrefs
+        if urlsplit(urljoin(url, href)).netloc == urlsplit(host).netloc
+        and urlsplit(urljoin(url, href)).path.startswith(path)
+        and urlsplit(urljoin(url, href)).path.endswith(".html")
+        and not urlsplit(urljoin(url, href)).path.endswith(("index.html", "search.html", "genindex.html"))
+    )
+    assert get(target, host)[1], target
+
+
+def main():
+    # Retest deployment propagation without disabling certificate verification.
+    for attempt in range(12):
+        try:
+            _, robots = get(PORTAL + "/robots.txt", PORTAL)
+            assert robots == (SITE / "robots.txt").read_bytes(), "Deployed robots differs from source"
+            break
+        except (URLError, AssertionError):
+            if attempt == 11:
+                raise
+            sleep(10)
+
+    _, home = get(PORTAL + "/", PORTAL, "/")
+    assert home == (SITE / "index.html").read_bytes(), "Deployed index differs from source"
+    for asset in Links(home).assets:
+        _, body = get(urljoin(PORTAL, asset), PORTAL)
+        assert body == (SITE / asset.lstrip("/")).read_bytes(), asset
+
+    for origin in (PI, LEGACY_PI):
+        for source, destination in (
+            ("/", "/stable/"), ("/stable/", "/stable/"), ("/latest/", "/latest/"),
+            ("/v4.0.0-beta.6/", "/v4.0.0-beta.6/"), ("/en/stable/", "/stable/"),
+            ("/en/latest/", "/latest/"),
+        ):
+            get(origin + source, PI, destination)
+    get("http://pidocs.wsprrypi.net/", PI, "/stable/")
+    get("http://wsprry-pi.readthedocs.io/", PI, "/stable/")
+    for version in ("/stable/", "/latest/", "/v4.0.0-beta.6/"):
+        manual(PI, version)
+
+    for host, default in OTHER.items():
+        get(host + "/", host, default)
+        manual(host, default)
+    for path in ("/en/devel/", "/en/v1.0.0-rc.4/"):
+        get("https://wsprrypico.readthedocs.io" + path, PICO, path)
+        get(PICO + path, PICO, path)
+
+
+if __name__ == "__main__":
+    main()

@@ -31,3 +31,11 @@ jobs:
         with:
           name: rendered-portal
           path: rendered/
+  public:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify deployed portal and documentation domains
+        run: python3 tests/check_public.py

@@ -24,9 +24,10 @@ def main():
                 page.on("response", lambda res: errors.append(f"{res.status} {res.url}") if res.status >= 400 else None)
                 page.goto(f"http://127.0.0.1:{server.server_port}/")
                 page.evaluate("document.fonts.ready")
+                assert page.evaluate("""[...document.fonts].filter(f => f.status === 'loaded').length >= 2""")
                 assert page.locator("article").count() == 4
                 assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
-                assert page.evaluate('document.fonts.check("400 16px Source Sans 3") && document.fonts.check("600 16px Barlow Semi Condensed")')
+                assert page.evaluate("""document.fonts.check('400 16px "Source Sans 3"') && document.fonts.check('600 16px "Barlow Semi Condensed"')""")
                 page.keyboard.press("Tab")
                 assert page.locator(":focus").inner_text() == "Skip to content"
                 page.keyboard.press("Enter")

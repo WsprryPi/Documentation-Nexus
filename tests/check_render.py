@@ -10,6 +10,13 @@ SITE = Path(__file__).resolve().parents[1] / "site"
 
 
 def check_keyboard(page):
+    name = "WsprryPi Ecosystem Documentation"
+    prefix = "Page not found | " if page.url.endswith("/404.html") else ""
+    assert page.title() == prefix + name
+    brand = page.locator(".brand")
+    assert " ".join(brand.inner_text().split()) == name
+    assert brand.get_attribute("href") == "/"
+    assert page.get_by_role("link", name=name, exact=True).count() == 1
     links = page.locator("a")
     for link in links.all():
         page.keyboard.press("Tab")

@@ -81,29 +81,38 @@ def manual(host, path):
     assert get(target, host)[1], target
 
 
-def main():
-    # Retest deployment propagation without disabling certificate verification.
-    for attempt in range(12):
-        try:
-            _, robots = get(PORTAL + "/robots.txt", PORTAL)
-            assert robots == (SITE / "robots.txt").read_bytes(), "Deployed robots differs from source"
-            break
-        except (URLError, AssertionError):
-            if attempt == 11:
-                raise
-            sleep(10)
-
-    _, home = get(PORTAL + "/", PORTAL, "/")
+def check_page(path, filename):
+    _, home = get(PORTAL + path, PORTAL)
     # Cloudflare may inject its own service markup into HTML. Check the actual
     # authored links and copy rather than raw byte equality for the HTML document.
     actual = Links(home)
-    expected = Links((SITE / "index.html").read_bytes())
+    expected = Links((SITE / filename).read_bytes())
     assert set(expected.hrefs) <= set(actual.hrefs), "Deployed project links differ from source"
     assert set(expected.text) <= set(actual.text), "Deployed page copy differs from source"
     assert set(expected.assets) <= set(actual.assets), "Deployed styles differ from source"
-    for asset in expected.assets:
+    return expected.assets
+
+
+def check_deployment():
+    _, robots = get(PORTAL + "/robots.txt", PORTAL)
+    assert robots == (SITE / "robots.txt").read_bytes(), "Deployed robots differs from source"
+    assets = check_page("/", "index.html") + check_page("/404.html", "404.html")
+    for asset in dict.fromkeys(assets):
         _, body = get(urljoin(PORTAL, asset), PORTAL)
         assert body == (SITE / asset.lstrip("/")).read_bytes(), asset
+
+
+def main():
+    # HTML and styles may propagate independently while robots.txt stays unchanged.
+    for attempt in range(12):
+        try:
+            check_deployment()
+            break
+        except (URLError, AssertionError) as error:
+            if attempt == 11:
+                raise
+            print(f"Deployment check failed ({error}), retrying in 10 seconds", flush=True)
+            sleep(10)
 
     for origin in (PI, LEGACY_PI):
         for source, destination in (

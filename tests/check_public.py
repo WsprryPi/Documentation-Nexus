@@ -3,7 +3,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 from time import sleep
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
@@ -81,8 +81,18 @@ def manual(host, path):
     assert get(target, host)[1], target
 
 
-def check_page(path, filename):
-    _, home = get(PORTAL + path, PORTAL)
+def check_page(path, filename, *, missing=False):
+    url = PORTAL + path
+    try:
+        _, home = get(url, PORTAL)
+    except HTTPError as error:
+        if not missing or error.code != 404 or error.url != url:
+            raise
+        with error:
+            home = error.read()
+        print(f"404 {url} (TLS verified)", flush=True)
+    else:
+        assert not missing, f"Expected HTTP 404 for {url}"
     # Cloudflare may inject its own service markup into HTML. Check the actual
     # authored links and copy rather than raw byte equality for the HTML document.
     actual = Links(home)
@@ -97,6 +107,7 @@ def check_deployment():
     _, robots = get(PORTAL + "/robots.txt", PORTAL)
     assert robots == (SITE / "robots.txt").read_bytes(), "Deployed robots differs from source"
     assets = check_page("/", "index.html") + check_page("/404.html", "404.html")
+    check_page("/__nexus-check__/missing.html", "404.html", missing=True)
     for asset in dict.fromkeys(assets):
         _, body = get(urljoin(PORTAL, asset), PORTAL)
         assert body == (SITE / asset.lstrip("/")).read_bytes(), asset

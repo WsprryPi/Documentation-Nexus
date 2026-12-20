@@ -1,6 +1,7 @@
 """Public smoke checks using normal DNS and the default trusted TLS context."""
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 from time import sleep
 from urllib.error import URLError
 from urllib.parse import urljoin, urlsplit
@@ -119,6 +120,14 @@ def main():
     for host, default in OTHER.items():
         get(host + "/", host, default)
         manual(host, default)
+        # Read the original RTD project slug from the responding custom domain.
+        req = Request(host + default, headers={"User-Agent": "Documentation-Nexus-LinkCheck/1.0"})
+        with build_opener().open(req, timeout=20) as response:
+            slug = response.headers.get("X-RTD-Project", "")
+        assert re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug), f"No valid RTD project slug for {host}: {slug}"
+        legacy = f"https://{slug}.readthedocs.io"
+        get(legacy + "/", host, default)
+        get(legacy + default, host, default)
     for path in ("/en/devel/", "/en/v1.0.0-rc.4/"):
         get("https://wsprrypico.readthedocs.io" + path, PICO, path)
         get(PICO + path, PICO, path)

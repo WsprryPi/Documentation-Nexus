@@ -24,8 +24,10 @@ h1, h2, .brand { font-family: "Barlow Semi Condensed", "Segoe UI", sans-serif; f
 .site-header { background: var(--slate); color: #ecf1f6; }
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; min-height: 4rem; padding-block: .625rem; }
 .header-inner a, .site-footer a, .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+.brand img { margin-inline-end: .625rem; }
 .brand { font-size: 1.375rem; color: #fff; text-decoration: none; }
 .brand span { font-family: "Source Sans 3", sans-serif; font-weight: 400; font-size: 1rem; margin-inline-start: .4rem; }
+.org-link span { white-space: pre; }
 .org-link { color: #fff; text-underline-offset: .2em; }
 .brand:hover, .org-link:hover { color: #fff; text-decoration: underline; }
 .portal-main { flex: 1; max-width: 980px; padding-block: clamp(2rem, 5vw, 3rem); }
@@ -47,11 +49,12 @@ a:focus-visible, .btn:focus-visible { outline: 3px solid var(--focus); box-shado
 .site-header a:focus-visible { outline-color: #fff; }
 .skip-link { position: absolute; left: 1rem; top: 0; z-index: 10; padding: .75rem 1rem; color: #223345; background: #fff; transform: translateY(-125%); }
 .skip-link:focus { transform: translateY(.5rem); }
-@media (max-width: 30rem) {
-  .brand { flex-direction: column; align-items: flex-start; }
+@media (max-width: 32rem) {
+  .header-inner .brand { display: grid; grid-template-columns: auto 1fr; }
+  .brand img { grid-row: span 2; }
   .brand span { margin-inline-start: 0; margin-top: .1rem; }
   .header-inner { gap: .5rem; }
 }
-@media (max-width: 23rem) {
-  .org-link { max-width: 6rem; text-align: end; line-height: 1.25; }
+@media (max-width: 26rem) {
+  .org-link span { display: none; }
 }

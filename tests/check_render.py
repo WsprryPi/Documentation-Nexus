@@ -17,6 +17,8 @@ def check_keyboard(page):
     assert " ".join(brand.inner_text().split()) == name
     assert brand.get_attribute("href") == "/"
     assert page.get_by_role("link", name=name, exact=True).count() == 1
+    assert brand.locator("img").evaluate("""img => img.alt === '' && img.naturalWidth > 0""")
+    assert page.locator('link[rel="icon"][href="/favicon.ico"]').count() == 1
     links = page.locator("a")
     for link in links.all():
         page.keyboard.press("Tab")

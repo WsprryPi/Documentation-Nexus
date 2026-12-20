@@ -59,7 +59,7 @@ class Links(HTMLParser):
         attrs = dict(attrs)
         if tag == "a" and attrs.get("href"):
             self.hrefs.append(attrs["href"])
-        if tag == "link" and attrs.get("rel") == "stylesheet" and attrs.get("href"):
+        if tag == "link" and attrs.get("rel") in ("stylesheet", "icon", "apple-touch-icon") and attrs.get("href"):
             self.assets.append(attrs["href"])
 
 
@@ -99,7 +99,7 @@ def check_page(path, filename, *, missing=False):
     expected = Links((SITE / filename).read_bytes())
     assert set(expected.hrefs) <= set(actual.hrefs), "Deployed project links differ from source"
     assert set(expected.text) <= set(actual.text), "Deployed page copy differs from source"
-    assert set(expected.assets) <= set(actual.assets), "Deployed styles differ from source"
+    assert set(expected.assets) <= set(actual.assets), "Deployed assets differ from source"
     return expected.assets
 
 

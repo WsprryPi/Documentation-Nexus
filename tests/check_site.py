@@ -47,7 +47,7 @@ class Page(HTMLParser):
         if tag == "a":
             assert attrs.get("href"), "Link missing href"
             self.links[attrs["href"]] = attrs.get("aria-label")
-        if tag == "link" and attrs.get("rel") == "stylesheet":
+        if tag == "link" and attrs.get("rel") in ("stylesheet", "icon", "apple-touch-icon"):
             self.assets.append(attrs["href"])
         assert tag != "script", "No JavaScript is needed"
 
@@ -77,7 +77,7 @@ def check_page(path):
         else:
             assert urlsplit(href).scheme == "https", f"Non-HTTPS link: {href}"
     for asset in page.assets:
-        assert asset.startswith("/"), f"External stylesheet {asset}"
+        assert asset.startswith("/"), f"External asset {asset}"
         local_exists(asset)
     return page
 
